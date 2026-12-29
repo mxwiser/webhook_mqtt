@@ -1,23 +1,43 @@
 {
-  "dependencies": {
-    "aedes": "^0.51.3",
-    "async-mqtt": "^2.6.3",
-    "express": "^4.21.2",
-    "uuid": "^11.0.5"
-  },
   "name": "wh2mqtt-proxy",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "description": "Relay HTTP webhooks to MQTT",
   "main": "index.cjs",
   "types": "index.d.ts",
+  "files": [
+    "index.cjs",
+    "index.d.ts",
+    "broker.cjs",
+    "logger.cjs",
+    "webhook_mqtt_lan.cjs",
+    "webhook_mqtt_wan.cjs",
+    "LICENSE",
+    "readme.md"
+  ],
+  "scripts": {
+    "test": "node test/index.test.cjs"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mxwiser/webhook_mqtt.git"
   },
+  "bugs": {
+    "url": "https://github.com/mxwiser/webhook_mqtt/issues"
+  },
+  "homepage": "https://github.com/mxwiser/webhook_mqtt#readme",
   "keywords": [
     "webhook",
     "mqtt",
     "p2p"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "aedes": "^0.51.3",
+    "async-mqtt": "^2.6.3",
+    "express": "^4.21.2",
+    "mqtt": "^4.3.7"
+  }
 }

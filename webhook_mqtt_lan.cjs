@@ -1,81 +1,70 @@
 const mqtt = require('mqtt');
-const fs = require('fs');
 const logger = require('./logger.cjs');
-let subtopic
 
+module.exports.hookReceive = (requestData, responseData) => {
+  return true;
+};
 
+module.exports.init = (mqttHost, clientId, isubtopic = '', onReceive) => {
+  const topicName = 'request_topic' + (isubtopic || '');
+  const client = mqtt.connect(mqttHost, {
+    clientId,
+    clean: true,
+    connectTimeout: 4000,
+    reconnectPeriod: 1000,
+  });
 
-
- module.exports.init=(mqttHost,clientId,isubtopic)=>{
-      subtopic = isubtopic
-      const client = mqtt.connect(mqttHost, {
-        clientId,
-        clean: true,
-        connectTimeout: 4000,
-        reconnectPeriod: 1000,
+  client.on('connect', () => {
+    logger.log('Connected to MQTT Broker');
+    client.subscribe(topicName, (err) => {
+      if (err) {
+        logger.log(`Error subscribing to ${topicName}:`, err);
+      } else {
+        logger.log(`Subscribed to ${topicName}`);
+      }
     });
-    client.on('connect', () => {
-        logger.log('Connected to MQTT Broker');
-        // 订阅用于接收请求的主题
-        client.subscribe('request_topic'+subtopic, (err) => {
-            if (!err) {
-                logger.log('Subscribed to request_topic');
-            }
-        });
-    });
-    // 处理来自公网服务器的请求
-client.on('message', (topic, message) => {
-    if (topic === 'request_topic'+subtopic) {
-        const payload = JSON.parse(message.toString());
-        const correlationId = payload.correlationId;
-        const req_data = payload.data;
-        // 处理数据（这里以简单的回显为例）
-        const responseData = {
-            correlationId,
-            data: {
-                res_type:1,
-                content:{},
-                status:200
-            }
-        };
-        if(this.hookReceive(req_data,responseData)) 
-            return
-        client.publish('response_topic', JSON.stringify(responseData), (err) => {
-            if (err) {
-                logger.log('Error publishing response:', err);
-            }
-        });
+  });
+
+  client.on('error', (err) => {
+    logger.log('MQTT client error:', err);
+  });
+
+  // 处理来自公网服务器的请求
+  client.on('message', (topic, message) => {
+    if (topic !== topicName) {
+      return;
     }
-});
-}
 
+    let payload;
+    try {
+      payload = JSON.parse(message.toString());
+    } catch (err) {
+      logger.log('Failed to parse MQTT request payload:', err);
+      return;
+    }
 
+    const correlationId = payload.correlationId;
+    const req_data = payload.data;
+    const responseData = {
+      correlationId,
+      data: {
+        res_type: 1,
+        content: {},
+        status: 200,
+      },
+    };
 
+    const handler = typeof onReceive === 'function' ? onReceive : module.exports.hookReceive;
+    if (handler(req_data, responseData)) {
+      return;
+    }
 
+    client.publish('response_topic', JSON.stringify(responseData), (err) => {
+      if (err) {
+        logger.log('Error publishing response:', err);
+      }
+    });
+  });
 
-
-
-
-
-
-        //   req 
-        //     body,
-        //     query,
-        //     method,
-        //     cookies,
-        //     req.originalUrl,
-        //     hostname,
-        //     headers
-        //     
-        //      res
-        //     res_type  1 normal 2 send file 3 save file(dir,file,content)
-        //     content
-        //     status
-        //     dir
-        //     file 
-
-module.exports.hookReceive=(requestData,responseData)=>{
-    
-    return true
-}
-
+  return client;
+};
