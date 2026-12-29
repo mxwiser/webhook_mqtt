@@ -1,4 +1,3 @@
-// index.js
 const webhook_mqtt_wan = require('./webhook_mqtt_wan.cjs');
 const logger = require('./logger.cjs');
 
@@ -22,22 +21,22 @@ class Webhook_mqtt_wan {
   /**
    * Connect to MQTT server
    * @param {string} mqttHost - MQTT server URL (format: mqtt://host:port)
-   * @returns {void}
+   * @returns {{ server: import('http').Server, close: () => Promise<void> }}
    */
   connectMqttServer(mqttHost) {
-    webhook_mqtt_wan.init(this.webhookIp, this.webhookPort, mqttHost, this.timeout);
+    return webhook_mqtt_wan.init(this.webhookIp, this.webhookPort, mqttHost, this.timeout);
   }
 
   /**
-   * Create MQTT broker instance
-   * @param {string} mqttIp - Broker IP address
+   * Create built-in MQTT broker instance and connect the WAN server to it
    * @param {number} mqttPort - Broker port number
-   * @returns {void}
+   * @returns {{ broker: { server: import('net').Server, aedes: any }, wan: { server: import('http').Server, close: () => Promise<void> } }}
    */
-  createBroker( mqttPort) {
-    const { init } = require('./broker.cjs');
-    init(mqttPort);
-    this.connectMqttServer('mqtt://' + '127.0.0.1' + ':' + mqttPort);
+  createBroker(mqttPort) {
+    const brokerModule = require('./broker.cjs');
+    const broker = brokerModule.init(mqttPort);
+    const wan = this.connectMqttServer('mqtt://127.0.0.1:' + mqttPort);
+    return { broker, wan };
   }
 }
 
@@ -59,14 +58,14 @@ class Webhook_mqtt_lan {
   /**
    * Create webhook listener
    * @param {string} clientId - Unique MQTT client identifier
-   * @param {(data: any) => void} callback - Message reception callback
+   * @param {(req: any, res: any) => boolean | void} callback - Message reception callback
    * @param {string} [subtopic=''] - Subscription subtopic filter
-   * @returns {void}
+   * @returns {import('mqtt').MqttClient}
    */
   createHook(clientId, callback, subtopic = '') {
     const webhook_mqtt_lan = require('./webhook_mqtt_lan.cjs');
-    webhook_mqtt_lan.init('mqtt://' + this.mqttIp + ':' + this.mqttPort, clientId, subtopic);
     webhook_mqtt_lan.hookReceive = callback;
+    return webhook_mqtt_lan.init('mqtt://' + this.mqttIp + ':' + this.mqttPort, clientId, subtopic, callback);
   }
 }
 
@@ -76,7 +75,7 @@ class Webhook_mqtt_lan {
  * @param {...any} args - Additional parameters
  */
 
-/** 
+/**
  * Configure custom logger implementation
  * @param {LoggerFunction} log - Logger implementation function
  */
